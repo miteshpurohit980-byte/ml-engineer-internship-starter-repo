@@ -32,6 +32,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.model_selection import KFold
 
 ALL_GROUPS = ("ratio", "target_enc", "cyclical", "group_agg", "binned")
+EXTRA_GROUPS = ("error_signal",)
 
 # Columns that identify a row or the split. They never go into the model as they are.
 ID_COLS = ["transaction_id", "account_id", "timestamp", "split"]
@@ -195,6 +196,54 @@ class BinnedFeatures(BaseEstimator, TransformerMixin):
         return out
 
 
+class ErrorSignalFeatures(BaseEstimator, TransformerMixin):
+    """Extra group 6: features built on ``error_code``, the column that carries the signal.
+
+    * out-of-fold smoothed anomaly rate per error code and its frequency
+    * session duration minus the median duration of the same error code (medians learned
+      from the fit rows; a missing duration stays missing)
+    * per account: number of distinct error codes seen and share of calls with an error
+      (learned from the fit rows, labels never used)
+    * ``error_and_retry3``: an error code together with 3 or more retries (Week 1 figure 8)
+    """
+
+    def __init__(self, seed=42):
+        self.seed = seed
+
+    def _build(self, X, enc):
+        out = enc.copy()
+        has_err = X["error_code"] != "NONE"
+        med = X["error_code"].map(self.code_median_).astype(float)
+        out["duration_minus_code_median"] = X["session_duration_sec"].astype(float) - med
+        out["acct_error_codes_distinct"] = (
+            X["account_id"].map(self.acct_distinct_).astype(float).fillna(0.0)
+        )
+        out["acct_error_rate"] = (
+            X["account_id"].map(self.acct_rate_).astype(float).fillna(self.global_rate_)
+        )
+        out["error_and_retry3"] = (has_err & (X["retry_count"] >= 3)).astype(float)
+        return out
+
+    def fit(self, X, y=None):
+        self.fit_transform(X, y)
+        return self
+
+    def fit_transform(self, X, y=None, **fit_params):
+        self.enc_ = OutOfFoldTargetEncoder(column="error_code", seed=self.seed)
+        enc = self.enc_.fit_transform(X, y)
+        self.code_median_ = X.groupby("error_code")["session_duration_sec"].median()
+        has_err = X["error_code"] != "NONE"
+        frame = pd.DataFrame({"a": X["account_id"].to_numpy(), "e": has_err.to_numpy()})
+        self.acct_rate_ = frame.groupby("a")["e"].mean()
+        self.global_rate_ = float(has_err.mean())
+        codes = X.loc[has_err, ["account_id", "error_code"]]
+        self.acct_distinct_ = codes.groupby("account_id")["error_code"].nunique()
+        return self._build(X, enc)
+
+    def transform(self, X):
+        return self._build(X, self.enc_.transform(X))
+
+
 class FeatureBuilder(BaseEstimator, TransformerMixin):
     """Keep the raw model columns and add the chosen feature groups.
 
@@ -219,6 +268,7 @@ class FeatureBuilder(BaseEstimator, TransformerMixin):
             "cyclical": lambda: CyclicalTime(),
             "group_agg": lambda: AccountAggregates(),
             "binned": lambda: BinnedFeatures(),
+            "error_signal": lambda: ErrorSignalFeatures(seed=self.seed),
         }
         unknown = set(self.groups) - set(makers)
         if unknown:
