@@ -105,13 +105,13 @@ Never use 0.5: only a few rows reach it. If the review budget is smaller, 5% of 
 | Root cause | Cases | Evidence |
 |---|---|---|
 | FN: no visible warning (no error code, retries 0 or 1) | 10 of 10 FN | SHAP shows only small negative pushes (`error_code` = NONE -0.2); payloads mostly small (1.7 to 45 KB) |
-| FP: error code, few retries, often a very large payload | 7 of 10 FP | 22% of error rows are anomalies, so 78% are normal; four have payloads above 95 KB (shown raw; the model sees about 75 KB) |
+| FP: error code, few retries, often a very large payload | 7 of 10 FP | 22% of error rows are anomalies, so 78% are normal; six have payloads above 95 KB (shown raw; the model sees about 75 KB) |
 | FP: error code plus 3 or more retries | 3 of 10 FP | the strongest warning signs in the data (59% anomalous in train), still labelled normal |
 
 **Engineering hypotheses for Week 3.**
 1. *Missed anomalies live outside the logged columns.* 53% of train anomalies have no error code and 10 of 10 audited FNs look normal. Test: add per-account rolling counts over time windows (calls, retries, errors in the last hour or day, using only earlier rows) and check PR-AUC on the no-error subset.
 2. *Calibration should not cost ranking.* Raw PR-AUC 0.262 vs calibrated 0.229 on test. Test: replace isotonic with sigmoid (Platt) or calibrate with cross-validation on train plus validation, and compare PR-AUC and ECE; expect PR-AUC near 0.26.
-3. *Retry count 3 behaves like a rule, not a trend.* In train the anomaly rate is 14% at 3 retries and 8 to 21% above, vs 2% below. Test: ask whether labelling uses a retry threshold; if so, a monotone retry feature will not help and a rule-based flag plus the model may.
+3. *Retry count 3 behaves like a rule, not a trend.* In train the anomaly rate is 19.7% at exactly 3 retries and 10.3 to 26.1% at 4 to 7, against 3.3% at 0 to 2 retries. Test: ask whether labelling uses a retry threshold; if so, a monotone retry feature will not help and a rule-based flag plus the model may.
 4. *Error-code false alarms may be label noise.* Test: audit 50 error-code rows labelled normal with a domain expert before changing the model.
 
 ## 8. Subgroup audit (`reports/subgroup_metrics.csv`, threshold 0.147)
