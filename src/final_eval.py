@@ -274,6 +274,10 @@ def main(dry_run: bool = False) -> None:
     result["models"] = baseline_and_classical_metrics(X_train, y_train, X_test, y_test)
     tuned = {"uncalibrated_raw_scores": {k: float(v) for k, v in score_probs(y, raw, 0.5).items()}}
     tuned["calibrated"] = {k: float(v) for k, v in score_probs(y, cal, bundle.threshold).items()}
+    result["models"][f"Tuned {bundle.meta['model']} (raw scores, threshold 0.5)"] = {
+        **tuned["uncalibrated_raw_scores"],
+        **confusion_dict(y, raw, 0.5),
+    }
     result["models"][f"Tuned {bundle.meta['model']} (calibrated, max-F1 threshold)"] = {
         **tuned["calibrated"],
         **confusion_dict(y, cal, bundle.threshold),
