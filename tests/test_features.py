@@ -132,3 +132,29 @@ def test_feature_builder_rejects_unknown_group():
     df = tiny_frame()
     with pytest.raises(ValueError, match="Unknown feature groups"):
         FeatureBuilder(groups=["nope"]).fit_transform(df, df["is_anomaly"].to_numpy())
+
+
+def test_error_signal_features_are_label_free_for_accounts_and_flag_error_with_retries():
+    from src.features import ErrorSignalFeatures
+
+    df = tiny_frame(120)
+    df.loc[df.index[:6], "retry_count"] = 4
+    df.loc[df.index[:6], "error_code"] = "ERR_TIMEOUT"
+    y = df["is_anomaly"].to_numpy()
+    feat = ErrorSignalFeatures(seed=1)
+    out = feat.fit_transform(df, y)
+    assert (out["error_and_retry3"].iloc[:6] == 1.0).all()
+    assert out["error_and_retry3"].iloc[6:].sum() == (
+        ((df["error_code"] != "NONE") & (df["retry_count"] >= 3)).iloc[6:]).sum()
+    # account columns do not change when labels change (they never use labels)
+    flipped = ErrorSignalFeatures(seed=1).fit_transform(df, 1 - y)
+    assert out["acct_error_rate"].equals(flipped["acct_error_rate"])
+    assert out["acct_error_codes_distinct"].equals(flipped["acct_error_codes_distinct"])
+    # new rows reuse the fitted medians and rates
+    assert list(feat.transform(df.head(5)).columns) == list(out.columns)
+
+
+def test_feature_builder_accepts_the_extra_group():
+    df = tiny_frame()
+    out = FeatureBuilder(groups=("error_signal",)).fit_transform(df, df["is_anomaly"].to_numpy())
+    assert "error_code_target_enc" in out.columns
