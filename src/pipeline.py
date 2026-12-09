@@ -130,6 +130,9 @@ class IQRCapper(BaseEstimator, TransformerMixin):
     def transform(self, X):
         return np.clip(np.asarray(X, dtype=float), self.low_, self.high_)
 
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(input_features, dtype=object)
+
     def set_output(self, *, transform=None):
         return self
 
