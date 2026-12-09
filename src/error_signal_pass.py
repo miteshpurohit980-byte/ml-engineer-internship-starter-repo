@@ -18,6 +18,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.ticker import FormatStrFormatter, MaxNLocator
 
 from src.pipeline import load_splits, split_xy
 from src.tuning import fixed_lightgbm, fixed_logreg, fold_scores, paired_delta
@@ -62,9 +63,9 @@ def main() -> None:
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), sharey=True)
     for ax, metric in zip(axes, ("pr_auc", "roc_auc"), strict=True):
-        for i, (model_name, _) in enumerate(MODELS):
+        for model_index, (model_name, _) in enumerate(MODELS):
             part = table[table["model"] == model_name]
-            offsets = [(i - (len(MODELS) - 1) / 2) * 0.34 for i in range(len(part))]
+            offsets = [(model_index - (len(MODELS) - 1) / 2) * 0.34 for _ in range(len(part))]
             ax.barh(
                 [j + o for j, o in enumerate(offsets)],
                 part[f"{metric}_delta"],
@@ -80,8 +81,10 @@ def main() -> None:
         ax.set_title(f"{metric.replace('_', '-').upper()} delta, 95% CI (3x5 CV)")
         ax.grid(axis="x", alpha=0.3)
         ax.margins(x=0.12)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+        ax.xaxis.set_major_formatter(FormatStrFormatter("%+.3f"))
     axes[0].legend(fontsize=8)
-    fig.suptitle("Sixth group (error_code features): no lift for LightGBM", fontsize=10)
+    fig.suptitle("Sixth group (error_code features): delta against the base setup", fontsize=10)
     fig.tight_layout()
     fig.savefig("reports/figures/ablation_error_signal.png", dpi=150)
     print("wrote reports/ablation_error_signal.csv and reports/figures/ablation_error_signal.png")
