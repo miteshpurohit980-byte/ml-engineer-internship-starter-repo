@@ -60,6 +60,8 @@ def confusion_dict(y, prob, threshold):
 def expected_calibration_error(y, prob, bins: int = 10) -> float:
     """Average gap between predicted and observed rate, weighted by bin size (quantile bins)."""
     edges = np.unique(np.quantile(prob, np.linspace(0, 1, bins + 1)))
+    if len(edges) < 2:  # every score is identical: one bin
+        return float(abs(prob.mean() - y.mean()))
     idx = np.clip(np.searchsorted(edges, prob, side="right") - 1, 0, len(edges) - 2)
     total = 0.0
     for b in range(len(edges) - 1):

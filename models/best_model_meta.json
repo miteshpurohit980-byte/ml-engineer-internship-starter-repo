@@ -1,0 +1,23 @@
+{
+  "model": "LightGBM",
+  "params": {
+    "clf__colsample_bytree": 0.6590017374859319,
+    "clf__learning_rate": 0.013905315749737282,
+    "clf__max_depth": 3,
+    "clf__min_child_samples": 80,
+    "clf__n_estimators": 200,
+    "clf__num_leaves": 7,
+    "clf__reg_alpha": 1.8709365688887343,
+    "clf__reg_lambda": 21.041952021861956,
+    "clf__scale_pos_weight": 10.0,
+    "clf__subsample": 0.6658623412571767
+  },
+  "feature_groups": [
+    "binned"
+  ],
+  "thresholds": {
+    "max_f1": 0.1467,
+    "precision_at_least_0.5": 0.4,
+    "top_5_percent_alert_budget": 0.16666666666666666
+  }
+}
