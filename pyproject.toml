@@ -18,6 +18,7 @@ ignore = ["E501"]
 # scikit-learn names the feature matrix X; keep that convention in the modelling code.
 "src/features.py" = ["N803", "N806"]
 "src/pipeline.py" = ["N803", "N806"]
+"notebooks/*.ipynb" = ["E402", "I001", "N803", "N806"]
 "src/tuning.py" = ["N803", "N806"]
 "src/final_eval.py" = ["N803", "N806"]
 "tests/test_features.py" = ["N803", "N806"]
