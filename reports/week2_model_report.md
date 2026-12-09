@@ -5,7 +5,7 @@ Author: Mitesh (ML Engineering Intern, Cohort 2026). Data: `data/raw/attenomy_te
 ## 1. Summary
 
 - **Recommended model:** a shallow, heavily regularised LightGBM (depth 3, 7 leaves, 200 trees, learning rate 0.014, `scale_pos_weight` 10) on the raw columns plus the `binned` feature group, followed by isotonic calibration. It is saved as `models/best_model.joblib`.
-- **Honest headline:** this dataset has weak signal. The best cross-validated PR-AUC is 0.26, far from the 0.88 in the study guide. That target cannot be reached here: 3.9% of rows are anomalies, and 53% of training anomalies (362 of 685) have no error code, and 40% (271 of 685) have neither an error code nor 3 or more retries, so nothing in the logged columns separates those rows from normal traffic.
+- **Honest headline:** this dataset has weak signal. The best cross-validated PR-AUC is 0.26, far from the 0.88 in the study guide. That target cannot be reached here: 3.9% of rows are anomalies, and 53% of training anomalies (362 of 685) have no error code and 40% (271 of 685) have neither an error code nor 3 or more retries, so nothing in the logged columns separates those rows from normal traffic.
 - Tuned LightGBM beats the best baseline (logistic regression) on PR-AUC in cross-validation by +0.042 (95% CI [+0.023, +0.061]). On the test split the gap is inside noise (section 3).
 - The engineered features give **no demonstrated lift** for the tree model (section 4). That is a result, reported with its intervals.
 - Most of the model's skill comes from one column, `error_code`. Whether that column is known when the decision must be made is not answered by the data and must be confirmed with the mentor (section 6).

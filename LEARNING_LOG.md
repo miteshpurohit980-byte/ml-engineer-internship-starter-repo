@@ -105,7 +105,7 @@ AI tools were used in some places. I read and ran every step myself, and this lo
 - Tuned LightGBM beats logistic regression on PR-AUC by 0.042 (CI [+0.023, +0.061]) in cross-validation, but on the test split the gap is inside noise (0.262 against 0.252 with 147 anomalies). The cross-validation result is the evidence; the test number is a check.
 - `scale_pos_weight=10` inflates the raw scores (mean 0.197 against a 3.9% base rate). Isotonic calibration fixes the level (Brier 0.069 to 0.033, expected calibration error 0.158 to 0.001) and costs ranking, because the tied plateaus drop PR-AUC from 0.262 to 0.229.
 - PR-AUC >= 0.88 is not reachable here: 53% of training anomalies carry no error code, so they look exactly like normal traffic.
-- Ranking by calibrated probability put all 10 audited false negatives at the bottom of one plateau (0.0122). That is a calibration artefact, not 10 separate mistakes.
+- Ranking by calibrated probability put 9 of the 10 audited false negatives on one plateau (0.0122) and the tenth at 0.0. That is a calibration artefact, not 10 separate mistakes.
 
 **What was hard.** Saying plainly that the engineered features did not help. The task asked for a lift; the honest answer, with intervals, is a negative one.
 
