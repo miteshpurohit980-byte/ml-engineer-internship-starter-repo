@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer, make_column_selector
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -38,21 +39,22 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
+from src.cleaning import clean_rows
 from src.features import TARGET, FeatureBuilder
+from src.utils import load_data
 
 SEED = 42
 N_SPLITS = 5
-CLEAN_PATH = "data/clean/clean.parquet"
+RAW_PATH = "data/raw/attenomy_telemetry_raw.csv"
+CLEAN_PATH = "data/clean/clean.parquet"  # used only for its `split` column
 
 NUM_COLS = [
     "session_duration_sec",
     "payload_size_kb",
     "latency_ms",
     "retry_count",
-    "latency_ms_was_capped",
-    "payload_size_kb_was_capped",
-    "session_duration_sec_was_capped",
 ]
+CAP_COLS = ["session_duration_sec", "payload_size_kb", "latency_ms"]
 CAT_COLS = ["interaction_type", "channel", "error_code", "client_tier", "region"]
 METRICS = ["accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"]
 
@@ -71,12 +73,36 @@ class OneShotTestSet:
         return self._frame
 
 
-def load_splits(path: str = CLEAN_PATH):
-    """Return (train, val, test) using the Week 1 ``split`` column. Test is one-shot."""
-    df = pd.read_parquet(path)
+def load_modelling_frame(raw_path: str = RAW_PATH, clean_path: str = CLEAN_PATH) -> pd.DataFrame:
+    """Raw rows with only the learning-free Week 1 row fixes, plus the Week 1 ``split``.
+
+    Week 1's ``clean.parquet`` already has the missing session durations filled with the
+    train-split median and the outliers capped. Those two steps learn numbers, and inside
+    cross-validation the "train split" median includes the rows of the validation fold.
+    So the Week 2 pipeline starts from the raw file: ``clean_rows`` (channel spelling,
+    blank text, negative durations set to missing, nothing learned) is applied, the gaps
+    stay as NaN and the capping happens inside the pipeline (``IQRCapper``), learned on
+    each training fold only. The ``split`` labels are read from ``clean.parquet``.
+    """
+    raw = load_data(raw_path)
+    rows = clean_rows(raw)
+    split = pd.read_parquet(clean_path, columns=["transaction_id", "split"])
+    split["transaction_id"] = split["transaction_id"].astype(str)
+    rows["transaction_id"] = rows["transaction_id"].astype(str)
+    frame = rows.merge(split, on="transaction_id", how="inner", validate="one_to_one")
+    if len(frame) != len(rows):
+        raise ValueError("Some rows have no split label in clean.parquet")
+    frame["split"] = frame["split"].astype(str)
+    frame["retry_count"] = frame["retry_count"].astype(int)
+    for col in CAT_COLS:
+        frame[col] = frame[col].astype(str).astype(object)
+    return frame
+
+
+def load_splits(raw_path: str = RAW_PATH, clean_path: str = CLEAN_PATH):
+    """Return (train, val, test) from the Week 1 split. Test is wrapped as one-shot."""
+    df = load_modelling_frame(raw_path, clean_path)
     parts = {name: df[df["split"] == name].reset_index(drop=True) for name in ("train", "val", "test")}
-    for col in ("interaction_type", "channel", "error_code", "client_tier", "region"):
-        parts = {k: v.assign(**{col: v[col].astype(str)}) for k, v in parts.items()}
     return parts["train"], parts["val"], OneShotTestSet(parts["test"])
 
 
@@ -84,39 +110,83 @@ def split_xy(frame: pd.DataFrame):
     return frame.drop(columns=[TARGET]), frame[TARGET].to_numpy()
 
 
-def build_preprocessor(num_cols=None, cat_cols=None) -> ColumnTransformer:
-    """Imputation, scaling and one-hot encoding as one ColumnTransformer.
+class IQRCapper(BaseEstimator, TransformerMixin):
+    """Cap outliers at Q1 - 1.5 IQR and Q3 + 1.5 IQR learned in ``fit`` (NaN-safe).
 
-    With no column lists it picks numeric and text columns by dtype, which is what the
-    engineered-feature pipelines need. Unseen categories are ignored at predict time.
+    This is Week 1's capping rule moved inside the pipeline, so the limits are learned
+    from the training fold only. NaN stays NaN and is filled later by the imputer.
     """
-    num_sel = num_cols if num_cols is not None else make_column_selector(dtype_include=np.number)
-    cat_sel = cat_cols if cat_cols is not None else make_column_selector(dtype_include=object)
-    return ColumnTransformer(
-        transformers=[
-            (
-                "num",
-                Pipeline(
-                    [
-                        ("imputer", SimpleImputer(strategy="median")),
-                        ("scaler", StandardScaler()),
-                    ]
-                ),
-                num_sel,
+
+    def fit(self, X, y=None):
+        X = np.asarray(X, dtype=float)
+        q1 = np.nanpercentile(X, 25, axis=0)
+        q3 = np.nanpercentile(X, 75, axis=0)
+        iqr = q3 - q1
+        self.low_ = q1 - 1.5 * iqr
+        self.high_ = q3 + 1.5 * iqr
+        self.n_features_in_ = X.shape[1]
+        return self
+
+    def transform(self, X):
+        return np.clip(np.asarray(X, dtype=float), self.low_, self.high_)
+
+    def set_output(self, *, transform=None):
+        return self
+
+
+def _numeric_columns(df) -> list[str]:
+    return list(df.select_dtypes(include=np.number).columns)
+
+
+def _capped_columns(df) -> list[str]:
+    return [c for c in _numeric_columns(df) if c in CAP_COLS]
+
+
+def _other_numeric_columns(df) -> list[str]:
+    return [c for c in _numeric_columns(df) if c not in CAP_COLS]
+
+
+def _text_columns(df) -> list[str]:
+    return list(df.select_dtypes(include=["object", "string", "category"]).columns)
+
+
+def build_preprocessor(num_cols=None, cat_cols=None) -> ColumnTransformer:
+    """Capping, imputation, scaling and one-hot encoding as one ColumnTransformer.
+
+    - heavy-tailed numbers (``CAP_COLS``): IQR cap, median imputer, scaler
+    - other numbers: median imputer, scaler
+    - text: imputer with 'UNKNOWN', one-hot encoder (unseen categories are ignored)
+
+    With no column lists it picks columns by dtype, which is what the engineered-feature
+    pipelines need. Every step is learned in ``fit`` and only applied in ``transform``.
+    """
+
+    def num_steps(capped: bool) -> Pipeline:
+        steps = [("capper", IQRCapper())] if capped else []
+        steps += [("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]
+        return Pipeline(steps)
+
+    if num_cols is None:
+        capped_sel, other_sel = _capped_columns, _other_numeric_columns
+    else:
+        capped_sel = [c for c in num_cols if c in CAP_COLS]
+        other_sel = [c for c in num_cols if c not in CAP_COLS]
+    cat_sel = cat_cols if cat_cols is not None else _text_columns
+    transformers = [
+        ("num_capped", num_steps(True), capped_sel),
+        ("num", num_steps(False), other_sel),
+        (
+            "cat",
+            Pipeline(
+                [
+                    ("imputer", SimpleImputer(strategy="constant", fill_value="UNKNOWN")),
+                    ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+                ]
             ),
-            (
-                "cat",
-                Pipeline(
-                    [
-                        ("imputer", SimpleImputer(strategy="constant", fill_value="UNKNOWN")),
-                        ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-                    ]
-                ),
-                cat_sel,
-            ),
-        ],
-        remainder="drop",
-    )
+            cat_sel,
+        ),
+    ]
+    return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
 def build_pipeline(estimator, groups=(), drop_columns=(), seed: int = SEED) -> Pipeline:

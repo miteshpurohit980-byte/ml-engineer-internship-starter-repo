@@ -6,7 +6,7 @@ import pytest
 from sklearn.linear_model import LogisticRegression
 
 from src.pipeline import (
-    CLEAN_PATH,
+    IQRCapper,
     OneShotTestSet,
     build_pipeline,
     build_preprocessor,
@@ -20,7 +20,7 @@ from src.pipeline import (
 
 @pytest.fixture(scope="module")
 def small_train():
-    train, _, _ = load_splits(CLEAN_PATH)
+    train, _, _ = load_splits()
     return split_xy(train.sample(4000, random_state=0).reset_index(drop=True))
 
 
@@ -32,7 +32,7 @@ def test_one_shot_test_set_raises_on_second_use():
 
 
 def test_splits_use_the_week1_split_column():
-    train, val, test = load_splits(CLEAN_PATH)
+    train, val, test = load_splits()
     assert (len(train), len(val), len(test.get())) == (17500, 3750, 3750)
 
 
@@ -85,3 +85,33 @@ def test_score_probs_returns_the_six_metrics():
     scores = score_probs([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8])
     assert set(scores) == {"accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"}
     assert scores["roc_auc"] == pytest.approx(0.75)
+
+
+def test_modelling_frame_keeps_the_gaps_that_week1_filled():
+    train, val, test = load_splits()
+    gaps = [f["session_duration_sec"].isna().sum() for f in (train, val, test.get())]
+    assert gaps == [715, 169, 148]  # same counts as the data dictionary, but still NaN
+
+
+def test_iqr_capper_learns_limits_from_fit_rows_only():
+    capper = IQRCapper().fit(np.array([[1.0], [2.0], [3.0], [4.0], [np.nan]]))
+    out = capper.transform(np.array([[1000.0], [-1000.0], [np.nan], [2.5]]))
+    assert out[0, 0] == pytest.approx(5.5)  # Q3 + 1.5 IQR from the fit rows
+    assert out[1, 0] == pytest.approx(-0.5)
+    assert np.isnan(out[2, 0])
+    assert out[3, 0] == 2.5
+
+
+def test_pipeline_fills_gaps_with_the_training_median_not_the_full_median(small_train):
+    X, y = small_train
+    x_fit, x_other = X.iloc[:2000], X.iloc[2000:]
+    pipe = build_pipeline(LogisticRegression(max_iter=300)).fit(x_fit, y[:2000])
+    prep = pipe.named_steps["prep"]
+    capped = prep.named_transformers_["num_capped"]
+    median = capped.named_steps["imputer"].statistics_[0]
+    capper = capped.named_steps["capper"]
+    fit_values = np.clip(x_fit["session_duration_sec"], capper.low_[0], capper.high_[0])
+    assert median == pytest.approx(fit_values.median())
+    assert median != pytest.approx(
+        np.clip(x_other["session_duration_sec"], capper.low_[0], capper.high_[0]).median()
+    )

@@ -181,15 +181,15 @@ class BinnedFeatures(BaseEstimator, TransformerMixin):
 
     def fit(self, X, y=None):
         qs = np.linspace(0, 1, self.n_bins + 1)[1:-1]
-        self.edges_ = {c: np.unique(np.quantile(X[c].astype(float), qs)) for c in self.COLS}
+        self.edges_ = {c: np.unique(np.nanquantile(X[c].astype(float), qs)) for c in self.COLS}
         return self
 
     def transform(self, X):
         out = pd.DataFrame(index=X.index)
         for col in self.COLS:
-            out[f"{col}_bin"] = np.searchsorted(self.edges_[col], X[col].astype(float)).astype(
-                float
-            )
+            values = X[col].astype(float)
+            bins = np.searchsorted(self.edges_[col], values.to_numpy()).astype(float)
+            out[f"{col}_bin"] = np.where(values.isna(), np.nan, bins)  # gaps stay gaps
         retries = X["retry_count"].astype(int)
         out["retry_bucket"] = np.select([retries <= 2, retries == 3], [0.0, 1.0], default=2.0)
         return out
