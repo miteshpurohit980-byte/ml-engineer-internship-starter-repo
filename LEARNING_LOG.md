@@ -68,6 +68,49 @@ AI tools were used in some places. I read and ran every step myself, and this lo
 
 **What I would do differently.** Plan the page budget before writing.
 
+## Task 2.1: A leak-free pipeline and the baseline floor
+
+**What I built.** `src/pipeline.py`: a ColumnTransformer that caps outliers with `IQRCapper`, imputes the median, scales and one-hot encodes, all inside the pipeline so every step is fit on the training fold. `OneShotTestSet` wraps the test rows and raises if they are asked for twice. `notebooks/03_baselines.ipynb` runs Dummy, majority, logistic regression, kNN (k=7), a depth-6 tree and a balanced random forest with stratified 5-fold CV.
+
+**What I learned.**
+- Week 1's median imputation used the train split, but inside cross-validation the validation fold's rows were part of "train", so the 1,032 gaps were filled with a number the fold's model was not supposed to see. Rebuilding from the raw rows moved the imputer and the caps inside the fold (5480066).
+- With 3.9% anomalies, accuracy is useless: "always normal" scores 96%. PR-AUC and recall at a fixed precision are the numbers that move.
+- The honest baseline floor is PR-AUC 0.039 for Dummy and majority and 0.220 for logistic regression. kNN at k=7 falls to 0.078, because 15 raw columns with different units make a distance meaningless.
+- Fold-to-fold PR-AUC standard deviation is about 0.04 with 137 anomalies per fold. Any smaller "improvement" needs a paired interval, not a single number.
+
+**What was hard.** Getting the notebook to prove the leakage fix instead of claiming it: fold 1 now shows the median it learned and the number of gaps it filled, and those numbers differ per fold (dff4e9c, 8bc1903).
+
+**What I would do differently.** Write the one-shot guard before the first test run, not after the first accident.
+
+## Task 2.2: Five feature groups, and the ablation that said no
+
+**What I built.** `src/features.py` with ratio and log features, out-of-fold target encoding for `account_id`, cyclical hour and weekday, per-account aggregates and quantile bins. `src/tuning.py` with the paired ablation, the account-grouped CV check and the Nadeau-Bengio interval. `notebooks/04_tuning.ipynb` reports all of it.
+
+**What I learned.**
+- Out-of-fold target encoding is the only safe way to encode a 1,501-level account column. Encoding on the whole fold puts the row's own label into its feature.
+- The ablation is a negative result: all five groups together cost the tree model 0.019 PR-AUC (CI [-0.034, -0.004]). `binned` is the only group that is not harmful. For logistic regression `binned` and `ratio` help by about 0.02, but no interval excludes zero.
+- A sixth group built on `error_code` (rate per code, duration relative to the code's median, account error diversity, error plus 3+ retries) also failed the rule I wrote before running it: LightGBM -0.003 [-0.019, +0.013]. It helps only the linear model, +0.008 [+0.003, +0.014] against raw columns (6e842f1).
+- Fixing the acceptance rule before the pass is what let me report a negative result honestly instead of hunting for a specification that looked good.
+- Grouping by account does not change the scores (ROC-AUC 0.807 against 0.808), so the model was not memorising accounts. Dropping `error_code` costs 0.14 ROC-AUC, which is where the signal actually lives.
+
+**What was hard.** Keeping the interval honest. With 15 folds that share training rows, a plain t-test on the fold deltas is too optimistic, so the Nadeau-Bengio correction is needed.
+
+**What I would do differently.** Try the sixth group before the five, since the one column that matters was already visible in Week 1.
+
+## Task 2.3: Tuning, calibration, and a test split I only read
+
+**What I built.** A randomized search over LightGBM and XGBoost (60 candidates, train split only), isotonic calibration fitted on the validation split, three operating thresholds, TreeSHAP figures, a 20-case error audit, a subgroup table and `reports/week2_model_report.md`.
+
+**What I learned.**
+- Tuned LightGBM beats logistic regression on PR-AUC by 0.042 (CI [+0.023, +0.061]) in cross-validation, but on the test split the gap is inside noise (0.262 against 0.252 with 147 anomalies). The cross-validation result is the evidence; the test number is a check.
+- `scale_pos_weight=10` inflates the raw scores (mean 0.197 against a 3.9% base rate). Isotonic calibration fixes the level (Brier 0.069 to 0.033, expected calibration error 0.158 to 0.001) and costs ranking, because the tied plateaus drop PR-AUC from 0.262 to 0.229.
+- PR-AUC >= 0.88 is not reachable here: 53% of training anomalies carry no error code, so they look exactly like normal traffic.
+- Ranking by calibrated probability put all 10 audited false negatives at the bottom of one plateau (0.0122). That is a calibration artefact, not 10 separate mistakes.
+
+**What was hard.** Saying plainly that the engineered features did not help. The task asked for a lift; the honest answer, with intervals, is a negative one.
+
+**What I would do differently.** Choose the calibration method by cross-validation on train plus validation, so the ranking cost shows up before the test split is scored.
+
 ## Questions for my mentor
 
 1. **`error_code` leakage:** is the error code known at the moment we must decide if a row is an anomaly? 47% of anomalies have one, and 22.3% of rows with a code are anomalies versus 2.3% without.
