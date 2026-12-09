@@ -1,0 +1,164 @@
+{
+  "n_test": 3750,
+  "n_positive": 147,
+  "models": {
+    "Dummy (stratified)": {
+      "accuracy": 0.9213333333333333,
+      "precision": 0.02564102564102564,
+      "recall": 0.027210884353741496,
+      "f1": 0.026402640264026403,
+      "roc_auc": 0.4925119090100653,
+      "pr_auc": 0.0388310483167626,
+      "tn": 3451,
+      "fp": 152,
+      "fn": 143,
+      "tp": 4
+    },
+    "Majority class": {
+      "accuracy": 0.9608,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0392,
+      "tn": 3603,
+      "fp": 0,
+      "fn": 147,
+      "tp": 0
+    },
+    "LogisticRegression (L2)": {
+      "accuracy": 0.9618666666666666,
+      "precision": 0.7,
+      "recall": 0.047619047619047616,
+      "f1": 0.08917197452229299,
+      "roc_auc": 0.7869745733430757,
+      "pr_auc": 0.2521652716921404,
+      "tn": 3600,
+      "fp": 3,
+      "fn": 140,
+      "tp": 7
+    },
+    "kNN (k=7)": {
+      "accuracy": 0.9608,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.6274476485015321,
+      "pr_auc": 0.0691550997695836,
+      "tn": 3603,
+      "fp": 0,
+      "fn": 147,
+      "tp": 0
+    },
+    "DecisionTree (depth 6)": {
+      "accuracy": 0.9592,
+      "precision": 0.43478260869565216,
+      "recall": 0.1360544217687075,
+      "f1": 0.20725388601036268,
+      "roc_auc": 0.7786916043131102,
+      "pr_auc": 0.19099074200439803,
+      "tn": 3577,
+      "fp": 26,
+      "fn": 127,
+      "tp": 20
+    },
+    "RandomForest (100, balanced)": {
+      "accuracy": 0.9594666666666667,
+      "precision": 0.14285714285714285,
+      "recall": 0.006802721088435374,
+      "f1": 0.012987012987012988,
+      "roc_auc": 0.7681174606950746,
+      "pr_auc": 0.17206671375322086,
+      "tn": 3597,
+      "fp": 6,
+      "fn": 146,
+      "tp": 1
+    },
+    "Tuned LightGBM (raw scores, threshold 0.5)": {
+      "accuracy": 0.8925333333333333,
+      "precision": 0.1966824644549763,
+      "recall": 0.564625850340136,
+      "f1": 0.29173989455184535,
+      "roc_auc": 0.7840896003141751,
+      "pr_auc": 0.26163073691128613,
+      "tn": 3264,
+      "fp": 339,
+      "fn": 64,
+      "tp": 83
+    },
+    "Tuned LightGBM (calibrated, max-F1 threshold)": {
+      "accuracy": 0.9181333333333334,
+      "precision": 0.23154362416107382,
+      "recall": 0.46938775510204084,
+      "f1": 0.3101123595505618,
+      "roc_auc": 0.8084438327093257,
+      "pr_auc": 0.22865785397918026,
+      "tn": 3374,
+      "fp": 229,
+      "fn": 78,
+      "tp": 69
+    }
+  },
+  "thresholds": {
+    "max_f1": {
+      "threshold": 0.1467,
+      "precision": 0.23154362416107382,
+      "recall": 0.46938775510204084,
+      "f1": 0.3101123595505618,
+      "flagged": 298,
+      "tn": 3374,
+      "fp": 229,
+      "fn": 78,
+      "tp": 69
+    },
+    "precision_at_least_0.5": {
+      "threshold": 0.4,
+      "precision": 0.47058823529411764,
+      "recall": 0.05442176870748299,
+      "f1": 0.0975609756097561,
+      "flagged": 17,
+      "tn": 3594,
+      "fp": 9,
+      "fn": 139,
+      "tp": 8
+    },
+    "top_5_percent_alert_budget": {
+      "threshold": 0.16666666666666666,
+      "precision": 0.23389830508474577,
+      "recall": 0.46938775510204084,
+      "f1": 0.31221719457013575,
+      "flagged": 295,
+      "tn": 3377,
+      "fp": 226,
+      "fn": 78,
+      "tp": 69
+    }
+  },
+  "calibration": {
+    "brier_uncalibrated": 0.0693360686245499,
+    "brier_calibrated": 0.03279981015824176,
+    "ece_uncalibrated": 0.15815139540267154,
+    "ece_calibrated": 0.0011066038784403073,
+    "mean_prob_uncalibrated": 0.19735139540267155,
+    "mean_prob_calibrated": 0.0397793720102602,
+    "observed_rate": 0.0392
+  },
+  "shap_top_features": {
+    "error_code_NONE": 0.3427755300925079,
+    "payload_size_kb": 0.19811507730573413,
+    "retry_count": 0.11709754083972258,
+    "latency_ms": 0.056382387170231155,
+    "session_duration_sec": 0.05476434525587515,
+    "payload_size_kb_bin": 0.03876848923293888,
+    "retry_bucket": 0.031477296934273404,
+    "latency_ms_bin": 0.020061593725602015,
+    "channel_python_sdk": 0.01915030801438808,
+    "channel_web_app": 0.007463563834770566
+  },
+  "waterfall_rows": {
+    "true_positive": 1981,
+    "false_positive": 131,
+    "false_negative": 126,
+    "true_negative": 1871
+  }
+}

@@ -1,0 +1,12 @@
+column,pr_auc_drop_mean,pr_auc_drop_std
+error_code,0.16656,0.00474
+payload_size_kb,0.06787,0.00932
+retry_count,0.04646,0.00775
+interaction_type,0.00144,0.00095
+client_tier,0.00119,0.00262
+timestamp,0.0,0.0
+account_id,0.0,0.0
+region,-0.00144,0.00085
+channel,-0.00181,0.00416
+latency_ms,-0.00372,0.00893
+session_duration_sec,-0.00691,0.00731
