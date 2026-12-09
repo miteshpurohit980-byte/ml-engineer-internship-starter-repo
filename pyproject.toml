@@ -14,6 +14,16 @@ target-version = "py310"
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "PT", "RET", "SIM"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# scikit-learn names the feature matrix X; keep that convention in the modelling code.
+"src/features.py" = ["N803", "N806"]
+"src/pipeline.py" = ["N803", "N806"]
+"src/tuning.py" = ["N803", "N806"]
+"src/final_eval.py" = ["N803", "N806"]
+"tests/test_features.py" = ["N803", "N806"]
+"tests/test_pipeline.py" = ["N803", "N806"]
+"tests/test_final.py" = ["N803", "N806"]
+
 [tool.pytest.ini_options]
 minversion = "7.0"
 addopts = "-ra -q --strict-markers"

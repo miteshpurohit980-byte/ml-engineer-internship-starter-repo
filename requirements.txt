@@ -1,7 +1,7 @@
 # Attenomy ML Engineering Internship : Core Dependencies
 pandas>=2.0.0
 numpy>=1.24.0,<2.0.0
-scikit-learn>=1.3.0
+scikit-learn>=1.5.0,<1.8.0  # 1.8 removes CalibratedClassifierCV(cv='prefit'), which the Week 2 plan asks for
 scipy>=1.10.0
 matplotlib>=3.7.0
 seaborn>=0.12.0
@@ -10,3 +10,9 @@ reportlab>=4.0.0  # only for src/build_memo.py (the memo PDF)
 pytest>=7.4.0
 ruff>=0.1.0
 jupyterlab>=4.0.0
+lightgbm>=4.0.0
+xgboost>=2.0.0
+shap>=0.44.0
+nbformat>=5.9.0
+nbconvert>=7.0.0
+ipykernel>=6.0.0
