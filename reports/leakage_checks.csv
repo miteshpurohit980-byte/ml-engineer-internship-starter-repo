@@ -1,0 +1,9 @@
+setup,roc_auc,roc_auc_std,pr_auc,pr_auc_std,features
+"stratified CV, with error_code",0.80777,0.03278,0.25341,0.05489,raw columns
+"stratified CV, without error_code",0.668,0.03392,0.11391,0.02513,raw columns
+"account-grouped CV, with error_code",0.80729,0.02471,0.25029,0.04624,raw columns
+"account-grouped CV, without error_code",0.65909,0.01755,0.11633,0.02385,raw columns
+"stratified CV, with error_code",0.80438,0.03242,0.23565,0.04982,all 5 groups (incl. account target encoding)
+"stratified CV, without error_code",0.65394,0.03175,0.10636,0.01932,all 5 groups (incl. account target encoding)
+"account-grouped CV, with error_code",0.80134,0.01771,0.24586,0.04341,all 5 groups (incl. account target encoding)
+"account-grouped CV, without error_code",0.64042,0.02745,0.11648,0.01668,all 5 groups (incl. account target encoding)
