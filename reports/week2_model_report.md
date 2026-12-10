@@ -104,9 +104,9 @@ Never use 0.5: only a few rows reach it. If the review budget is smaller, 5% of 
 
 | Root cause | Cases | Evidence |
 |---|---|---|
-| FN: no visible warning (no error code, retries 0 or 1) | 10 of 10 FN | SHAP shows only small negative pushes (`error_code` = NONE -0.2); payloads mostly small (1.7 to 45 KB) |
-| FP: error code, few retries, often a very large payload | 7 of 10 FP | 22% of error rows are anomalies, so 78% are normal; six have payloads above 95 KB (shown raw; the model sees about 75 KB) |
-| FP: error code plus 3 or more retries | 3 of 10 FP | the strongest warning signs in the data (59% anomalous in train), still labelled normal |
+| FN: no visible warning (no error code, retries 0 or 1) | 10 of 10 FN | With no error code and almost no retries, every SHAP push is small and negative (`error_code` = NONE about -0.2, payload and latency about -0.1 each; payloads 1.7 to 45 KB), so the score stays at 0.00 to 0.012, yet the label says anomaly, so whatever made these rows anomalous is not in the columns the model sees |
+| FP: error code, few retries, often a very large payload | 7 of 10 FP | The error code alone adds about +1.8 and a payload above the model's 75 KB cap (all seven, six of them above 95 KB raw) adds about +0.9, which gives a score of 0.40 to 0.62, but only 22% of error rows are anomalies, so most rows with this pattern are normal and these seven are among them |
+| FP: error code plus 3 or more retries | 3 of 10 FP | An error code (+1.6) and 3 or more retries (`retry_count` +1.0, `retry_bucket` +0.3) stack to a score of 0.37 to 0.62, but this pattern is anomalous only 59% of the time in train, so 41% of such rows are normal and these three are among them |
 
 **Engineering hypotheses for Week 3.**
 1. *Missed anomalies live outside the logged columns.* 53% of train anomalies have no error code and 10 of 10 audited FNs look normal. Test: add per-account rolling counts over time windows (calls, retries, errors in the last hour or day, using only earlier rows) and check PR-AUC on the no-error subset.
@@ -118,17 +118,23 @@ Never use 0.5: only a few rows reach it. If the review budget is smaller, 5% of 
 
 Overall: flag rate 7.9%, recall 0.47, false-positive rate 6.4%. Group sizes are small, so recall differences need intervals (Wilson 95%):
 
-| Group | n | Anomalies | Recall | False-positive rate |
-|---|---|---|---|---|
-| Client tier: Enterprise | 532 | 19 | 0.26 [0.12, 0.49] | 0.068 |
-| Client tier: Pro | 1,258 | 63 | 0.49 [0.37, 0.61] | 0.070 |
-| Client tier: Starter | 1,658 | 51 | 0.49 | 0.061 |
-| Client tier: VIP | 181 | 7 | 0.43 | 0.023 |
-| Interaction: agent_orchestration | 640 | 23 | 0.30 [0.16, 0.51] | 0.057 |
-| Interaction: model_inference | 563 | 21 | 0.33 [0.17, 0.55] | 0.068 |
-| Interaction: doc_extraction | 944 | 34 | 0.59 [0.42, 0.74] | 0.069 |
-| Region (4 groups) | 564 to 1,535 | 25 to 47 | 0.40 to 0.51 | 0.054 to 0.072 |
-| Channel (4 groups) | 365 to 1,446 | 19 to 52 | 0.41 to 0.50 | 0.060 to 0.070 |
+| Group | n | Anomalies | Recall | False-positive rate | Precision |
+|---|---|---|---|---|---|
+| Client tier: Enterprise | 532 | 19 | 0.26 [0.12, 0.49] | 0.068 | 0.125 |
+| Client tier: Pro | 1,258 | 63 | 0.49 [0.37, 0.61] | 0.070 | 0.270 |
+| Client tier: Starter | 1,658 | 51 | 0.49 | 0.061 | 0.203 |
+| Client tier: VIP | 181 | 7 | 0.43 | 0.023 | 0.429 |
+| Interaction: agent_orchestration | 640 | 23 | 0.30 [0.16, 0.51] | 0.057 | 0.167 |
+| Interaction: model_inference | 563 | 21 | 0.33 [0.17, 0.55] | 0.068 | 0.159 |
+| Interaction: doc_extraction | 944 | 34 | 0.59 [0.42, 0.74] | 0.069 | 0.241 |
+| Region: ap-south-1 | 564 | 25 | 0.400 | 0.054 | 0.256 |
+| Region: eu-central-1 | 709 | 38 | 0.500 | 0.072 | 0.284 |
+| Region: us-east-1 | 1,535 | 47 | 0.511 | 0.064 | 0.200 |
+| Region: us-west-2 | 942 | 37 | 0.432 | 0.062 | 0.222 |
+| Channel: cli_tool | 365 | 19 | 0.474 | 0.061 | 0.300 |
+| Channel: python_sdk | 1,076 | 39 | 0.487 | 0.065 | 0.221 |
+| Channel: rest_api | 863 | 37 | 0.405 | 0.070 | 0.206 |
+| Channel: web_app | 1,446 | 52 | 0.500 | 0.060 | 0.238 |
 
 Reading: false-positive rates are close across region, channel and tier (0.05 to 0.07), except VIP (0.023, 4 false alarms among 174 normal rows; Fisher p = 0.02 against Enterprise, unadjusted). Recall is lower for Enterprise (0.26 vs 0.49 for Pro, p = 0.11) and for agent_orchestration and model_inference vs doc_extraction (0.30/0.33 vs 0.59, combined p = 0.04, unadjusted for the 18 groups compared). With 7 to 23 anomalies per group these are **not established gaps**, and none of the attributes is demographic. Recommendation: do not claim parity; monitor recall by tier and interaction type once more labelled data exists, and treat Enterprise and the two interaction types as the first places to look.
 
