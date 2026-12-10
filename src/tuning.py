@@ -1,8 +1,4 @@
-"""Ablation, group-CV leakage check, hyperparameter search and paired comparisons (Task 2.2).
-
-All functions use the training split only. Model comparisons use the same folds, so the
-differences are paired: fold k of model A is compared with fold k of model B.
-"""
+"""Ablation, leakage checks, hyperparameter search and paired comparisons. Training split only."""
 
 from __future__ import annotations
 
@@ -64,11 +60,7 @@ def fold_scores(make_estimator, X, y, groups=(), drop_columns=(), cv=None, group
 
 
 def paired_delta(a: pd.DataFrame, b: pd.DataFrame, metric: str, n_train: int, n_test: int) -> dict:
-    """Mean of (a - b) per fold with a 95% CI that corrects for overlapping training sets.
-
-    Uses the Nadeau and Bengio (2003) corrected resampled t-test: the variance of the
-    paired differences is multiplied by (1/k + n_test/n_train) instead of 1/k.
-    """
+    """Mean of (a - b) per fold with a 95% CI (Nadeau-Bengio corrected t-test)."""
     d = (a[metric] - b[metric]).to_numpy()
     k = len(d)
     var = d.var(ddof=1)
@@ -80,11 +72,7 @@ def paired_delta(a: pd.DataFrame, b: pd.DataFrame, metric: str, n_train: int, n_
 
 
 def ablation_table(make_estimator, X, y, seed: int = SEED) -> pd.DataFrame:
-    """Rows: raw columns, raw plus each group, all groups, all minus each group, no error_code.
-
-    Deltas are against the raw-columns row (for "+ group") or the all-groups row (for
-    "all minus group"), on identical folds.
-    """
+    """Raw columns, raw plus each group, all groups, all minus each group; deltas on identical folds."""
     n_test = len(y) // N_SPLITS
     n_train = len(y) - n_test
     base = fold_scores(make_estimator, X, y, (), (), seed=seed)
@@ -108,14 +96,7 @@ def ablation_table(make_estimator, X, y, seed: int = SEED) -> pd.DataFrame:
 
 
 def leakage_checks(make_estimator, X, y, groups, seed: int = SEED) -> pd.DataFrame:
-    """error_code ablation and account-grouped CV, for one feature setup.
-
-    * With and without ``error_code``: how much of the score depends on a column that may
-      not be known at decision time.
-    * Stratified CV (same account can sit in train and validation) versus
-      StratifiedGroupKFold by ``account_id`` (an account never crosses folds). A big drop
-      under grouped CV would mean the model memorises accounts.
-    """
+    """Scores with and without error_code, under stratified CV and account-grouped CV."""
     account = X["account_id"].to_numpy()
     sgkf = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=seed)
     skf = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=seed)
@@ -182,11 +163,7 @@ def make_xgboost(seed: int = SEED, scale_pos_weight: float = 1.0) -> XGBClassifi
 
 
 def random_search(estimator, space, X, y, groups, n_iter: int = 30, seed: int = SEED):
-    """RandomizedSearchCV on the training split, optimising PR-AUC (average precision).
-
-    The whole pipeline (features, preprocessing, model) is refit for every candidate and
-    every fold, so the search cannot see the validation part of any fold.
-    """
+    """RandomizedSearchCV over the whole pipeline, optimising PR-AUC."""
     pipe = build_pipeline(estimator, groups, (), seed)
     search = RandomizedSearchCV(
         pipe,

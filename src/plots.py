@@ -1,10 +1,6 @@
-"""Make the 8 EDA figures for Task 1.3 and save them in reports/figures/.
+"""Make the 8 EDA figures from the train split and save them in reports/figures/.
 
-Run from the repository root:
-    python src/plots.py
-
-Every figure uses the TRAIN split only. Exploring val or test rows would let what we see
-there influence our modelling choices, which is a quiet form of data leakage.
+Run from the repository root:  python src/plots.py
 """
 
 import os
@@ -17,7 +13,7 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.lines import Line2D
 
-# Lets "python src/plots.py" find the src package when run from the repo root.
+# lets "python src/plots.py" find the src package
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.utils import load_data  # noqa: E402
@@ -56,7 +52,7 @@ def plot_distributions(train_df, out_dir):
         values = train_df[col]
         skews[col] = values.skew()
         if skews[col] > 1:
-            # a strongly right-skewed column is easier to read on a log scale
+            # log scale for strongly right-skewed columns
             bins = np.logspace(np.log10(values.min()), np.log10(values.max()), 40)
             ax.set_xscale("log")
             label = label + ", log scale"
@@ -127,7 +123,7 @@ def plot_error_code(train_df, out_dir):
     overall = train_df["is_anomaly"].mean() * 100
     fig, ax = plt.subplots(figsize=(10, 5.5))
     ax.barh(table.index.astype(str), table["rate"], color=BLUE)
-    label_x = table["rate"].max() * 1.03  # one column of labels, so the dashed line never crosses them
+    label_x = table["rate"].max() * 1.03  # labels in one column
     for position, (rate, rows) in enumerate(zip(table["rate"], table["rows"], strict=True)):
         ax.text(label_x, position, f"{rate:.1f}%  (n = {rows:,})", va="center")
     ax.axvline(overall, color=RED, linestyle="--", label=f"overall rate = {overall:.1f}%")
@@ -252,7 +248,7 @@ def plot_retry_error_heatmap(train_df, out_dir):
 def main(data_path="data/clean/clean.parquet", out_dir="reports/figures"):
     """Make all 8 figures from the train split and return the 8 file paths."""
     df = load_data(data_path)
-    train_df = df[df["split"] == "train"]  # train only, so we never peek at val or test
+    train_df = df[df["split"] == "train"]  # train split only
     plot_functions = [
         plot_distributions,
         plot_target_balance,

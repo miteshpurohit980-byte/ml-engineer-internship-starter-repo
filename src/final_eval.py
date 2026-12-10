@@ -1,20 +1,13 @@
-"""One-shot final evaluation on the held-out test split (Task 2.3).
+"""Score the held-out test split once and write the test metrics, figures and audit tables.
 
-Run once from the repository root, after notebook 04 has saved models/best_model.joblib:
-
-    python -m src.final_eval
-
-``OneShotTestSet.get()`` is called exactly once, at the top of ``main``. Every number and
-figure that depends on test rows is made from that single frame in this single run:
-metrics for the baselines, the four classical models and the tuned model, the
-calibration curve, TreeSHAP figures, the 20 error audits and the subgroup table.
-The test split never takes part in fitting, calibration, thresholds or model choice.
+Run after notebook 04 has saved models/best_model.joblib:  python -m src.final_eval
 """
 
 from __future__ import annotations
 
 import json
 import os
+import sys
 import warnings
 
 import joblib
@@ -148,8 +141,6 @@ def shap_outputs(bundle, X_test, y_test, cal_prob):
         if len(idx) == 0:
             continue
         pick = idx[np.argmax(cal_prob[idx])] if kind != "true_negative" else idx[len(idx) // 2]
-        if kind == "false_negative":
-            pick = idx[np.argmax(cal_prob[idx])]
         chosen[kind] = int(pick)
         explanation = shap.Explanation(
             values=values[pick], base_values=base, data=matrix[pick], feature_names=names
@@ -253,8 +244,7 @@ def subgroup_table(X_test, y_test, cal_prob, threshold) -> pd.DataFrame:
 
 
 def main(dry_run: bool = False) -> None:
-    """Score the test split once. ``dry_run`` smoke-tests the code on the validation split
-    and writes to /tmp, so the test split stays untouched while the code is debugged."""
+    """Score the test split once. ``dry_run`` uses the validation split and writes to /tmp/dryrun."""
     global OUT, FIG
     warnings.filterwarnings("ignore")
     if dry_run:
@@ -270,16 +260,16 @@ def main(dry_run: bool = False) -> None:
     raw = bundle.pipeline.predict_proba(X_test)[:, 1]
     cal = bundle.predict_proba(X_test)
 
-    result = {"n_test": int(len(y)), "n_positive": int(y.sum()), "models": {}}
+    result = {"n_test": int(len(y)), "n_positive": int(y.sum())}
     result["models"] = baseline_and_classical_metrics(X_train, y_train, X_test, y_test)
-    tuned = {"uncalibrated_raw_scores": {k: float(v) for k, v in score_probs(y, raw, 0.5).items()}}
-    tuned["calibrated"] = {k: float(v) for k, v in score_probs(y, cal, bundle.threshold).items()}
+    raw_scores = {k: float(v) for k, v in score_probs(y, raw, 0.5).items()}
+    cal_scores = {k: float(v) for k, v in score_probs(y, cal, bundle.threshold).items()}
     result["models"][f"Tuned {bundle.meta['model']} (raw scores, threshold 0.5)"] = {
-        **tuned["uncalibrated_raw_scores"],
+        **raw_scores,
         **confusion_dict(y, raw, 0.5),
     }
     result["models"][f"Tuned {bundle.meta['model']} (calibrated, max-F1 threshold)"] = {
-        **tuned["calibrated"],
+        **cal_scores,
         **confusion_dict(y, cal, bundle.threshold),
     }
     result["thresholds"] = {}
@@ -321,6 +311,4 @@ def main(dry_run: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    import sys
-
     main(dry_run="--dry-run" in sys.argv)

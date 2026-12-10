@@ -1,15 +1,4 @@
-"""Leak-free modelling pipeline for the anomaly task (Week 2, Task 2.1).
-
-Rules this module enforces:
-
-* Imputer, scaler and one-hot encoder live INSIDE a scikit-learn ``Pipeline``. Calling
-  ``cross_validate`` or ``fit`` on the pipeline refits all of them on the training part
-  of each fold only (see ``cross_validate_models``, the one line that does it).
-* The split comes from the ``split`` column made in Week 1. Nothing here makes a new split.
-* The test split is wrapped in ``OneShotTestSet``. It hands the rows over once and raises
-  on a second request, so "touched exactly once" is enforced by code, not by promise.
-* Every random choice takes ``SEED``.
-"""
+"""Modelling pipeline: capping, imputing, scaling and encoding inside one scikit-learn Pipeline."""
 
 from __future__ import annotations
 
@@ -18,7 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -74,16 +63,7 @@ class OneShotTestSet:
 
 
 def load_modelling_frame(raw_path: str = RAW_PATH, clean_path: str = CLEAN_PATH) -> pd.DataFrame:
-    """Raw rows with only the learning-free Week 1 row fixes, plus the Week 1 ``split``.
-
-    Week 1's ``clean.parquet`` already has the missing session durations filled with the
-    train-split median and the outliers capped. Those two steps learn numbers, and inside
-    cross-validation the "train split" median includes the rows of the validation fold.
-    So the Week 2 pipeline starts from the raw file: ``clean_rows`` (channel spelling,
-    blank text, negative durations set to missing, nothing learned) is applied, the gaps
-    stay as NaN and the capping happens inside the pipeline (``IQRCapper``), learned on
-    each training fold only. The ``split`` labels are read from ``clean.parquet``.
-    """
+    """Raw rows with the Week 1 row fixes (nothing learned), plus the Week 1 ``split`` label."""
     raw = load_data(raw_path)
     rows = clean_rows(raw)
     split = pd.read_parquet(clean_path, columns=["transaction_id", "split"])
@@ -111,11 +91,7 @@ def split_xy(frame: pd.DataFrame):
 
 
 class IQRCapper(BaseEstimator, TransformerMixin):
-    """Cap outliers at Q1 - 1.5 IQR and Q3 + 1.5 IQR learned in ``fit`` (NaN-safe).
-
-    This is Week 1's capping rule moved inside the pipeline, so the limits are learned
-    from the training fold only. NaN stays NaN and is filled later by the imputer.
-    """
+    """Clip values to Q1 - 1.5 IQR and Q3 + 1.5 IQR, learned in ``fit``. NaN stays NaN."""
 
     def fit(self, X, y=None):
         X = np.asarray(X, dtype=float)
@@ -154,15 +130,7 @@ def _text_columns(df) -> list[str]:
 
 
 def build_preprocessor(num_cols=None, cat_cols=None) -> ColumnTransformer:
-    """Capping, imputation, scaling and one-hot encoding as one ColumnTransformer.
-
-    - heavy-tailed numbers (``CAP_COLS``): IQR cap, median imputer, scaler
-    - other numbers: median imputer, scaler
-    - text: imputer with 'UNKNOWN', one-hot encoder (unseen categories are ignored)
-
-    With no column lists it picks columns by dtype, which is what the engineered-feature
-    pipelines need. Every step is learned in ``fit`` and only applied in ``transform``.
-    """
+    """Cap, impute and scale the numbers; impute and one-hot encode the text. No lists: pick by dtype."""
 
     def num_steps(capped: bool) -> Pipeline:
         steps = [("capper", IQRCapper())] if capped else []
@@ -242,22 +210,14 @@ def make_cv(seed: int = SEED) -> StratifiedKFold:
 
 
 def cross_validate_models(models: dict, X, y, groups=(), drop_columns=(), seed: int = SEED, cv=None):
-    """Stratified 5-fold CV on the TRAINING split only.
-
-    Returns (summary, oof) where summary has mean and std of each metric across folds and
-    oof holds the out-of-fold probabilities of every training row.
-
-    The leak-free part is ``pipe.fit(X.iloc[tr], ...)`` below: the imputer median, the
-    scaler mean and std and the one-hot categories are all learned from ``tr`` (the
-    training part of the fold) and only applied to ``va``.
-    """
+    """Stratified CV on the training split. Returns (mean and std of each metric, out-of-fold probabilities)."""
     cv = cv or make_cv(seed)
     summary, oof = {}, {}
     for name, est in models.items():
         fold_scores = []
         prob = np.zeros(len(y))
         for tr, va in cv.split(X, y):
-            pipe = build_pipeline(_clone(est), groups, drop_columns, seed)
+            pipe = build_pipeline(clone(est), groups, drop_columns, seed)
             pipe.fit(X.iloc[tr], y[tr])
             prob[va] = pipe.predict_proba(X.iloc[va])[:, 1]
             fold_scores.append(score_probs(y[va], prob[va]))
@@ -271,29 +231,19 @@ def cross_validate_models(models: dict, X, y, groups=(), drop_columns=(), seed: 
     return summary, oof
 
 
-def _clone(est):
-    from sklearn.base import clone
-
-    return clone(est)
-
-
 def confusion_from_probs(y_true, prob, threshold: float = 0.5):
     """2x2 matrix [[TN, FP], [FN, TP]]."""
     return confusion_matrix(y_true, (np.asarray(prob) >= threshold).astype(int), labels=[0, 1])
 
 
 def oof_probabilities(pipe, X, y, seed: int = SEED):
-    """Out-of-fold probabilities for one pipeline (helper for calibration plots)."""
+    """Out-of-fold probabilities of one pipeline."""
     return cross_val_predict(pipe, X, y, cv=make_cv(seed), method="predict_proba")[:, 1]
 
 
 @dataclass
 class ScoringBundle:
-    """What models/best_model.joblib holds: a fitted pipeline, a calibrator and a threshold.
-
-    ``predict_proba`` takes a DataFrame with the cleaned columns (the same columns as
-    data/clean/clean.parquet, target optional) and returns calibrated probabilities.
-    """
+    """What models/best_model.joblib holds: pipeline, calibrator and threshold."""
 
     pipeline: Pipeline
     calibrator: object

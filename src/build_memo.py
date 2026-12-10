@@ -31,7 +31,7 @@ from reportlab.platypus import (
 
 MEMO_MD = "reports/week1_insights_memo.md"
 MEMO_PDF = "reports/week1_insights_memo.pdf"
-CAPTION_FRACTION = 0.10  # the figure PNGs carry their own caption in the bottom 10%, the memo adds its own
+CAPTION_FRACTION = 0.10  # the bottom 10% of each figure PNG is its own caption, which we cut off
 MAX_FIGURE_WIDTH = 7.0 * inch
 MAX_FIGURE_HEIGHT = 3.5 * inch
 

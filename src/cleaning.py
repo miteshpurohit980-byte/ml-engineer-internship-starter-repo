@@ -1,10 +1,7 @@
-"""Clean the Attenomy telemetry data and save it as one Parquet file.
+"""Clean the telemetry data and save it as one Parquet file.
 
 Run from the repository root:
     python src/cleaning.py --input data/raw/attenomy_telemetry_raw.csv --output data/clean/clean.parquet
-
-Order of work: fix rows (no numbers learned), split 70/15/15, learn medians and
-outlier limits from train_df only, apply them to train, val and test, then save.
 """
 
 import argparse
@@ -13,7 +10,7 @@ import sys
 
 import pandas as pd
 
-# Lets "python src/cleaning.py" find the src package when run from the repo root.
+# lets "python src/cleaning.py" find the src package
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.utils import load_data, train_val_test_split  # noqa: E402
@@ -34,7 +31,7 @@ def drop_bad_ids(df: pd.DataFrame) -> pd.DataFrame:
     is_good = ids.str.fullmatch(r"TRX_\d{6}").fillna(False).astype(bool)
     df = df[is_good].copy()
     df["transaction_id"] = ids[is_good]
-    # A repeated id could put the same event in two splits, so keep only the first.
+    # keep the first row of a repeated id
     return df.drop_duplicates(subset="transaction_id", keep="first")
 
 
@@ -78,7 +75,7 @@ def fill_missing_text(df: pd.DataFrame) -> pd.DataFrame:
     for col in TEXT_COLS:
         text = df[col].astype("string").str.strip()
         text = text.replace("", pd.NA)
-        # A blank error_code means the call had no error, so it is not "unknown".
+        # a blank error_code means no error
         if col == "error_code":
             df[col] = text.fillna("NONE")
         else:
@@ -177,7 +174,7 @@ def clean_telemetry_pipeline(input_path: str, output_path: str) -> pd.DataFrame:
     clean_df = clean_rows(raw_df)
     print(f"Rows kept after cleaning: {len(clean_df):,}")
 
-    # Split BEFORE learning any number, so val and test never influence the median or limits.
+    # split first, then learn the medians and limits from train_df only
     train_df, val_df, test_df = train_val_test_split(clean_df, (0.70, 0.15, 0.15), 42, "is_anomaly")
     stats = fit_stats(train_df, NUMBER_COLS)
     for col in NUMBER_COLS:

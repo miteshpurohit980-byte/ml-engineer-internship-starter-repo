@@ -1,27 +1,11 @@
-"""Five engineered feature groups for the anomaly model (Week 2, Task 2.2).
+"""Feature groups for the anomaly model. Each one learns only from the rows given to ``fit``.
 
-Every group is a small scikit-learn transformer that takes a DataFrame and returns a
-DataFrame. Anything that learns a number from data (target means, account averages,
-bin edges) learns it in ``fit`` from the training rows it is given. Inside a Pipeline
-that means the training folds only, never the validation fold or the test split.
-
-Groups, with the reason for each:
-
-1. ``ratio``   payload per attempt, latency per kB, duration per kB, log latency.
-   Retries and big payloads together look like a bot or a failing client, and a ratio
-   says that in one number. Log1p tames the long tail left after capping.
-2. ``target_enc``  out-of-fold smoothed target encoding plus frequency encoding of
-   ``account_id`` (1,501 values, too many for one-hot). Each training row is encoded
-   with a mean learned from the other folds only, so its own label never leaks in.
-3. ``cyclical``  sine and cosine of hour of day and day of week. Hour 23 and hour 0 are
-   neighbours, but as plain numbers they are 23 apart. The data covers only
-   September 2026, so month is constant and is left out on purpose.
-4. ``group_agg``  per-account averages (latency, payload, retries, number of calls),
-   learned from the training rows, and how far this call is from its account's usual.
-   A call that is unusual for its own account is a classic anomaly signal.
-5. ``binned``  quantile bins of payload, latency and session length (edges from the
-   training rows) and a ``retry_bucket`` (0-2, 3, 4+). Week 1 EDA (figure 5, train
-   split) showed the anomaly rate jumping at 3 retries, which is a step, not a line.
+1. ratio: payload per attempt, latency per kB, duration per kB, log latency
+2. target_enc: out-of-fold target and frequency encoding of account_id
+3. cyclical: sine and cosine of hour of day and day of week
+4. group_agg: per-account averages and the distance from them
+5. binned: quantile bins of the numbers and a retry bucket
+6. error_signal (extra): features built on error_code
 """
 
 from __future__ import annotations
@@ -68,14 +52,7 @@ class RatioFeatures(BaseEstimator, TransformerMixin):
 
 
 class OutOfFoldTargetEncoder(BaseEstimator, TransformerMixin):
-    """Group 2: smoothed target encoding and frequency encoding with out-of-fold fitting.
-
-    ``fit_transform`` (used on training rows) encodes each row with a mean learned from
-    the other ``n_splits - 1`` folds, so a row's own label is never used for its own
-    value. ``transform`` (used on new rows) uses the mean learned from all training rows.
-    Unseen categories get the global rate. ``smoothing`` pulls small groups to the
-    global rate: enc = (sum + m * global) / (n + m).
-    """
+    """Group 2: smoothed target and frequency encoding. Training rows are encoded out of fold."""
 
     def __init__(self, column="account_id", n_splits=5, smoothing=20.0, seed=42):
         self.column = column
@@ -143,20 +120,14 @@ class CyclicalTime(BaseEstimator, TransformerMixin):
 
 
 class AccountAggregates(BaseEstimator, TransformerMixin):
-    """Group 4: per-account averages learned from training rows, and deviation from them.
-
-    Uses only the numeric columns, never the label. Accounts not seen in training fall
-    back to the global mean. The training rows' own values are inside their account
-    mean (a mild self-inclusion). With about 17 rows per account this is small, and the
-    ablation checks the group under account-grouped CV as well.
-    """
+    """Group 4: per-account averages from the fit rows (never the label) and the distance from them."""
 
     COLS = ("latency_ms", "payload_size_kb", "retry_count")
 
     def fit(self, X, y=None):
         data = X[list(self.COLS)].astype(float)
         data["account_id"] = X["account_id"].to_numpy()
-        self.means_ = data.groupby("account_id")[list(self.COLS)].mean()
+        self.means_ = data.groupby("account_id")[list(self.COLS)].mean()  # includes each row's own value
         self.counts_ = data.groupby("account_id").size()
         self.global_ = data[list(self.COLS)].mean()
         return self
@@ -197,15 +168,7 @@ class BinnedFeatures(BaseEstimator, TransformerMixin):
 
 
 class ErrorSignalFeatures(BaseEstimator, TransformerMixin):
-    """Extra group 6: features built on ``error_code``, the column that carries the signal.
-
-    * out-of-fold smoothed anomaly rate per error code and its frequency
-    * session duration minus the median duration of the same error code (medians learned
-      from the fit rows; a missing duration stays missing)
-    * per account: number of distinct error codes seen and share of calls with an error
-      (learned from the fit rows, labels never used)
-    * ``error_and_retry3``: an error code together with 3 or more retries (Week 1 figure 8)
-    """
+    """Extra group 6: error_code rate and frequency, duration against the code's median, account error stats, error with 3+ retries."""
 
     def __init__(self, seed=42):
         self.seed = seed
@@ -245,16 +208,7 @@ class ErrorSignalFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeatureBuilder(BaseEstimator, TransformerMixin):
-    """Keep the raw model columns and add the chosen feature groups.
-
-    Args:
-        groups: names from ``ALL_GROUPS`` to add. An empty list gives the raw columns.
-        drop_columns: raw columns to leave out, for example ``["error_code"]``.
-        seed: seed for the out-of-fold split in the target encoder.
-
-    The ID columns (transaction_id, account_id, timestamp, split) and the target are
-    always removed from the output, so the model only sees real predictors.
-    """
+    """Keep the raw model columns (no ids, no target) and add the chosen feature groups."""
 
     def __init__(self, groups=(), drop_columns=(), seed=42):
         self.groups = groups

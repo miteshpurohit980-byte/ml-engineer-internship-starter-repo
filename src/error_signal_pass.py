@@ -1,13 +1,6 @@
-"""Sixth feature group built on ``error_code``: does it add anything?
+"""Ablation of the sixth feature group (error_code features) for LightGBM and logistic regression.
 
-The five declared groups gave no lift for the tree model, so this pass tries features derived
-from the column that carries most of the signal: anomaly rate and frequency per error code
-(out of fold), session duration minus the median of the same error code, per-account error
-diversity and error rate (no labels), and "error code and 3+ retries".
-
-Rule fixed before running: the group enters the tuned model only if its PR-AUC delta interval
-excludes 0 for LightGBM. Trains on the training split only and writes
-``reports/ablation_error_signal.csv`` and ``reports/figures/ablation_error_signal.png``.
+Writes reports/ablation_error_signal.csv and reports/figures/ablation_error_signal.png.
 """
 
 from __future__ import annotations
@@ -32,7 +25,7 @@ SETUPS = (
 
 def main() -> None:
     train, _, _ = load_splits()
-    features, y = split_xy(train)  # noqa: N806 (matches the pipeline API)
+    features, y = split_xy(train)
     n_test = len(y) // 5
     n_train = len(y) - n_test
     rows = []

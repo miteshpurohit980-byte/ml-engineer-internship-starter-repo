@@ -5,17 +5,7 @@ from scipy import stats
 
 
 def chi_square_test(table) -> dict:
-    """Chi-square test of independence for a table of counts.
-
-    Rows are groups and columns are classes. The effect size is Cramer's V
-    (0 means no link, 1 means a perfect link). No Yates correction is used,
-    because we only call this when all expected counts are large.
-
-    Args:
-        table: Counts as a DataFrame or a 2D list or array.
-
-    Returns:
-        A dict with statistic, dof, p, effect, min_expected and the test names.
+    """Chi-square test of independence for a table of counts. The effect size is Cramer's V.
 
     Examples:
         >>> result = chi_square_test([[30, 10], [10, 30]])
@@ -39,20 +29,7 @@ def chi_square_test(table) -> dict:
 
 
 def mann_whitney_test(group_a, group_b, alternative: str = "two-sided") -> dict:
-    """Mann-Whitney U test: do values in group_a tend to be larger or smaller than in group_b?
-
-    It compares ranks, so skew and outliers do not matter. The effect sizes are the
-    common language effect size (cles: the chance that a random value from group_a is
-    larger than one from group_b, 0.5 means no difference) and the rank-biserial
-    correlation (2 * cles - 1, from -1 to 1, 0 means no difference).
-
-    Args:
-        group_a: First group of numbers.
-        group_b: Second group of numbers.
-        alternative: "two-sided", "greater" (a larger than b) or "less".
-
-    Returns:
-        A dict with statistic, dof (None, a rank test has none), p, effect, cles.
+    """Mann-Whitney U test. Effect sizes: cles (chance a value of group_a is larger) and rank-biserial r.
 
     Examples:
         >>> result = mann_whitney_test([1, 2, 3, 4, 5], [6, 7, 8, 9, 10])
