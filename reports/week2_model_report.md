@@ -103,6 +103,8 @@ Never use 0.5: only a few rows reach it. The 5% budget cut (threshold 0.167) doe
 
 These are validation numbers, where the thresholds were chosen, so the grid is not a second look at the test split.
 
+The isotonic calibrator was fitted on the validation split and the thresholds were chosen on it too, so the validation grid is optimistic at the high cut, where few rows are flagged. At the 0.40 cut precision is 0.60 on validation (20 flagged, 12 caught) against 0.47 on test (17 flagged, 8 caught), and the test figure (the threshold table above) is the one to trust for that cut. Because the thresholds were chosen on validation, the test numbers are the honest ones: nothing about them was used to pick a cut.
+
 **Known failure modes.**
 1. Anomalies with no warning signs are missed: all 10 audited false negatives have no error code and fewer than 3 retries.
 2. A row with an error code is anomalous only 22% of the time, so error-code alerts are mostly false alarms.
