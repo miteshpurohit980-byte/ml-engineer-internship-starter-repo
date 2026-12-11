@@ -90,6 +90,19 @@ Thresholds are on **calibrated probability**, chosen on validation and then appl
 
 Never use 0.5: only a few rows reach it. If the review budget is smaller, 5% of traffic (threshold 0.167) gives 295 flagged, precision 0.23, recall 0.47 on test (the cut is almost the same as max F1).
 
+**Threshold sensitivity (validation split, `reports/threshold_sensitivity.csv`).** Calibrated scores come in steps, so neighbouring thresholds often give the same row. The table shows each cut with the step below and the step above it:
+
+| Cut | Threshold | Flagged of 3,750 | Precision | Recall | F1 | Reviews per catch |
+|---|---|---|---|---|---|---|
+| Step below max F1 | 0.14 | 442 | 0.199 | 0.599 | 0.299 | 5.0 |
+| Max F1 and 5% budget cuts (same step, 0.147 to 0.167) | 0.147 | 292 | 0.226 | 0.449 | 0.301 | 4.4 |
+| Step above max F1 | 0.17 | 136 | 0.294 | 0.272 | 0.283 | 3.4 |
+| Step below the precision cut | 0.36 | 39 | 0.487 | 0.129 | 0.204 | 2.1 |
+| Precision >= 0.5 cut | 0.40 | 20 | 0.600 | 0.082 | 0.144 | 1.7 |
+| Step above the precision cut | 0.41 | 15 | 0.667 | 0.068 | 0.124 | 1.5 |
+
+These are validation numbers, where the thresholds were chosen, so the grid is not a second look at the test split.
+
 **Known failure modes.**
 1. Anomalies with no warning signs are missed: all 10 audited false negatives have no error code and fewer than 3 retries.
 2. A row with an error code is anomalous only 22% of the time, so error-code alerts are mostly false alarms.
