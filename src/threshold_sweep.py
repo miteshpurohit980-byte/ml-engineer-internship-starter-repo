@@ -37,7 +37,7 @@ def sweep(y, prob, thresholds):
 
 def main(out_path="reports/threshold_sensitivity.csv"):
     bundle = joblib.load("models/best_model.joblib")
-    _, val, _ = load_splits()  # the test split is never opened
+    _, val, _ = load_splits()  # only the val frame is used; test is not scored here
     x_val, y_val = split_xy(val)
     prob = bundle.predict_proba(x_val)
 
