@@ -88,7 +88,7 @@ Thresholds are on **calibrated probability**, chosen on validation and then appl
 | Review band only | 0.147 to 0.40 | 281 | 0.22 | 0.42 | |
 | Pass | < 0.147 | 3,452 | n/a | n/a | 78 of 147 anomalies sit here |
 
-Never use 0.5: only a few rows reach it. If the review budget is smaller, 5% of traffic (threshold 0.167) gives 295 flagged, precision 0.23, recall 0.47 on test (the cut is almost the same as max F1).
+Never use 0.5: only a few rows reach it. The 5% budget cut (threshold 0.167) does not give 5% of traffic: it sits on the same score step as max F1, so ties flag 295 rows on test (7.9%, precision 0.23, recall 0.47) instead of about 188. The next step up (0.17) flags 136 rows on validation (3.6%), so a review budget between 3.6% and 7.9% cannot be hit with this model.
 
 **Threshold sensitivity (validation split, `reports/threshold_sensitivity.csv`).** Calibrated scores come in steps, so neighbouring thresholds often give the same row. The table shows each cut with the step below and the step above it:
 
