@@ -128,3 +128,26 @@ ruff check .
 
 ## 📜 License
 Copyright © 2026 Attenomy LLC. Licensed under the Apache License, Version 2.0.
+
+## Reproducing the Week 2 results (this fork)
+
+Run these from the repository root of a fresh clone of this fork. The times were measured with every step pinned to one CPU (`taskset -c 0`, in a 4-core container), so they are what a 1-CPU machine should see. Python 3.13 was used.
+
+```bash
+pip install -r requirements.txt                                                    # 30 s, package cache warm
+python src/cleaning.py                                                             # 3 s
+jupyter nbconvert --to notebook --execute --inplace notebooks/03_baselines.ipynb   # 23 s
+jupyter nbconvert --to notebook --execute --inplace notebooks/04_tuning.ipynb      # 189 s
+python -m src.final_eval                                                           # 9 s
+python -m src.error_signal_pass                                                    # 23 s
+python -m src.fairness_plots                                                       # 1 s
+python -m src.threshold_sweep                                                      # 1 s
+ruff check .                                                                       # under 1 s
+python -m pytest                                                                   # 9 s
+```
+
+After the install the run takes about 4 minutes 20 seconds. Nothing beyond the repo and `pip install` is needed.
+
+**The rule that matters.** `src/final_eval.py` is the only script that scores the test split, and it must run after notebook 04 has saved the model. Everything else uses the train and validation splits only: notebook 03 just prints the saved `reports/test_metrics.json`, the fairness figure just reads the CSV that `final_eval` wrote, and `tests/test_pipeline.py` only counts the test rows. `OneShotTestSet` stops a second request for the test rows inside one run, but running the script again re-scores the same rows and rewrites the same numbers.
+
+**What a rerun changes.** Re-running notebook 04 rewrites `models/best_model.joblib` and its checksum (the file differs by a few bytes, the predictions on validation are identical) and the XGBoost rows of `reports/tuning_results.csv` (up to 0.01 mean PR-AUC; the LightGBM rows and the chosen model are identical). Re-running the notebooks also rewrites the notebook outputs and eight figure PNGs, which come out not pixel-identical. Every other file in `reports/`, including `test_metrics.json`, came out identical, except that `tuned_vs_baseline.csv` differs in the 16th decimal of its p-values.
