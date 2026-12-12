@@ -17,7 +17,7 @@ Author: Mitesh (ML Engineering Intern, Cohort 2026). Data: `data/raw/attenomy_te
 - Data starts from the raw rows with gaps kept as missing. Week 1's `clean.parquet` filled 1,032 missing session durations with the train-split median and capped outliers. Inside cross-validation that median includes the validation fold, so this pipeline redoes both steps inside each training fold (`IQRCapper`, `SimpleImputer(median)`, `StandardScaler`, one-hot encoder, feature groups). Only the split labels come from `clean.parquet`.
 - Stratified 5-fold CV on the train split (17,500 rows, 685 anomalies). The pipeline is refit per fold; the validation fold feeds nothing.
 - The test split is wrapped in `OneShotTestSet`, which raises if its rows are requested twice in one process.
-- Seeds are pinned (42). Rerunning gives identical numbers (largest difference 0.0). The fold-to-fold standard deviation of PR-AUC is about 0.04 because each fold holds only about 137 anomalies; that spread is a property of the data, not of reproducibility.
+- Seeds are pinned (42). Rerunning the pipeline gives identical numbers (largest difference 0.0). The one exception is the XGBoost rows of `reports/tuning_results.csv`, which move by up to 0.01 mean PR-AUC between runs; the LightGBM rows and the chosen model do not change. The fold-to-fold standard deviation of PR-AUC is about 0.04 because each fold holds only about 137 anomalies; that spread is a property of the data, not of reproducibility.
 
 ## 3. Metrics
 
