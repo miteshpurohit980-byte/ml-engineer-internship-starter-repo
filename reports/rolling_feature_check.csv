@@ -1,0 +1,6 @@
+signal,cut,no_error_anomalies,anomalies_flagged,no_error_normal,normal_flagged,false_positive_rate,model_misses,model_misses_flagged
+retry_mean_prev5,1.4,78,5,3371,125,0.0371,74,5
+latency_vs_prev10,2.5297,78,4,3371,135,0.04,74,3
+calls_prev60min,0.0,78,2,3371,86,0.0255,74,2
+payload_vs_prev10,7.0017,78,13,3371,177,0.0525,74,13
+any of the four,,78,24,3371,492,0.146,74,23
