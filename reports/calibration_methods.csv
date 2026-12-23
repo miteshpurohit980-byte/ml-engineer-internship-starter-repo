@@ -4,3 +4,6 @@ validation,isotonic,two-fold halves,0.19597,0.79057,0.03378,0.00495,0.0383
 validation,isotonic,"full validation fit, in-sample",0.23159,0.8129,0.03261,0.0,0.0392
 validation,sigmoid,two-fold halves,0.2276,0.79001,0.03341,0.01002,0.03923
 validation,sigmoid,"full validation fit, in-sample",0.24005,0.79051,0.03336,0.00914,0.0392
+test,uncalibrated,none,0.26163,0.78409,0.06934,0.15815,0.19735
+test,sigmoid,fitted on validation,0.26163,0.78409,0.0329,0.00801,0.03988
+test,isotonic,fitted on validation,0.22866,0.80844,0.0328,0.00111,0.03978

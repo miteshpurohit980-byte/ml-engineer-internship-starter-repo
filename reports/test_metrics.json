@@ -91,8 +91,8 @@
       "precision": 0.23154362416107382,
       "recall": 0.46938775510204084,
       "f1": 0.3101123595505618,
-      "roc_auc": 0.8084438327093257,
-      "pr_auc": 0.22865785397918026,
+      "roc_auc": 0.7840896003141751,
+      "pr_auc": 0.26163073691128613,
       "tn": 3374,
       "fp": 229,
       "fn": 78,
@@ -101,7 +101,7 @@
   },
   "thresholds": {
     "max_f1": {
-      "threshold": 0.1467,
+      "threshold": 0.1462,
       "precision": 0.23154362416107382,
       "recall": 0.46938775510204084,
       "f1": 0.3101123595505618,
@@ -112,36 +112,59 @@
       "tp": 69
     },
     "precision_at_least_0.5": {
-      "threshold": 0.4,
-      "precision": 0.47058823529411764,
-      "recall": 0.05442176870748299,
-      "f1": 0.0975609756097561,
-      "flagged": 17,
-      "tn": 3594,
-      "fp": 9,
-      "fn": 139,
-      "tp": 8
+      "threshold": 0.362,
+      "precision": 0.5384615384615384,
+      "recall": 0.09523809523809523,
+      "f1": 0.16184971098265896,
+      "flagged": 26,
+      "tn": 3591,
+      "fp": 12,
+      "fn": 133,
+      "tp": 14
     },
     "top_5_percent_alert_budget": {
-      "threshold": 0.16666666666666666,
-      "precision": 0.23389830508474577,
-      "recall": 0.46938775510204084,
-      "f1": 0.31221719457013575,
-      "flagged": 295,
-      "tn": 3377,
-      "fp": 226,
-      "fn": 78,
-      "tp": 69
+      "threshold": 0.20615078837267412,
+      "precision": 0.27976190476190477,
+      "recall": 0.3197278911564626,
+      "f1": 0.2984126984126984,
+      "flagged": 168,
+      "tn": 3482,
+      "fp": 121,
+      "fn": 100,
+      "tp": 47
     }
   },
   "calibration": {
     "brier_uncalibrated": 0.0693360686245499,
-    "brier_calibrated": 0.03279981015824176,
+    "brier_calibrated": 0.03289906623510607,
     "ece_uncalibrated": 0.15815139540267154,
-    "ece_calibrated": 0.0011066038784403073,
+    "ece_calibrated": 0.008013258753225935,
     "mean_prob_uncalibrated": 0.19735139540267155,
-    "mean_prob_calibrated": 0.0397793720102602,
+    "mean_prob_calibrated": 0.0398814589055216,
     "observed_rate": 0.0392
+  },
+  "calibration_methods": {
+    "uncalibrated": {
+      "pr_auc": 0.26163073691128613,
+      "roc_auc": 0.7840896003141751,
+      "brier": 0.0693360686245499,
+      "ece": 0.15815139540267154,
+      "mean_prob": 0.19735139540267155
+    },
+    "sigmoid (shipped)": {
+      "pr_auc": 0.26163073691128613,
+      "roc_auc": 0.7840896003141751,
+      "brier": 0.03289906623510607,
+      "ece": 0.008013258753225935,
+      "mean_prob": 0.0398814589055216
+    },
+    "isotonic": {
+      "pr_auc": 0.22865785397918026,
+      "roc_auc": 0.8084438327093257,
+      "brier": 0.03279981015824176,
+      "ece": 0.0011066038784403073,
+      "mean_prob": 0.0397793720102602
+    }
   },
   "shap_top_features": {
     "error_code_NONE": 0.3427755300925079,
@@ -157,8 +180,8 @@
   },
   "waterfall_rows": {
     "true_positive": 1981,
-    "false_positive": 131,
-    "false_negative": 126,
+    "false_positive": 2943,
+    "false_negative": 2111,
     "true_negative": 1871
   }
 }

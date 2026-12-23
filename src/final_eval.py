@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import shap
-from sklearn.calibration import calibration_curve
+from sklearn.calibration import CalibratedClassifierCV, calibration_curve
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -64,6 +64,16 @@ def expected_calibration_error(y, prob, bins: int = 10) -> float:
     return float(total)
 
 
+def method_scores(y, prob) -> dict:
+    return {
+        "pr_auc": float(average_precision_score(y, prob)),
+        "roc_auc": float(roc_auc_score(y, prob)),
+        "brier": float(brier_score_loss(y, prob)),
+        "ece": expected_calibration_error(y, prob),
+        "mean_prob": float(prob.mean()),
+    }
+
+
 def baseline_and_classical_metrics(X_train, y_train, X_test, y_test) -> dict:
     out = {}
     for name, est in {**get_baselines(), **get_models()}.items():
@@ -74,10 +84,10 @@ def baseline_and_classical_metrics(X_train, y_train, X_test, y_test) -> dict:
     return out
 
 
-def calibration_figure(y, raw, cal):
+def calibration_figure(y, raw, cal, method):
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     ax = axes[0]
-    for prob, label in ((raw, "tuned model, uncalibrated"), (cal, "after isotonic calibration")):
+    for prob, label in ((raw, "tuned model, uncalibrated"), (cal, f"after {method} calibration")):
         frac, mean = calibration_curve(y, prob, n_bins=8, strategy="quantile")
         ax.plot(mean, frac, marker="o", label=label)
     top = max(0.5, float(max(raw.max(), cal.max())))
@@ -253,12 +263,17 @@ def main(dry_run: bool = False) -> None:
     train, val, test_holder = load_splits()
     test = val if dry_run else test_holder.get()  # the ONLY place the test rows are taken out
     X_train, y_train = split_xy(train)
+    X_val, y_val = split_xy(val)
     X_test, y_test = split_xy(test)
     y = np.asarray(y_test)
 
     bundle = joblib.load("models/best_model.joblib")
     raw = bundle.pipeline.predict_proba(X_test)[:, 1]
     cal = bundle.predict_proba(X_test)
+    method = bundle.meta.get("calibration_method", "sigmoid")
+    # the other method, fitted on validation only, scored on the same test rows
+    isotonic = CalibratedClassifierCV(bundle.pipeline, method="isotonic", cv="prefit").fit(X_val, y_val)
+    iso = isotonic.predict_proba(X_test)[:, 1]
 
     result = {"n_test": int(len(y)), "n_positive": int(y.sum())}
     result["models"] = baseline_and_classical_metrics(X_train, y_train, X_test, y_test)
@@ -292,7 +307,21 @@ def main(dry_run: bool = False) -> None:
         "mean_prob_calibrated": float(cal.mean()),
         "observed_rate": float(y.mean()),
     }
-    calibration_figure(y, raw, cal)
+    calibration_figure(y, raw, cal, method)
+    result["calibration_methods"] = {
+        "uncalibrated": method_scores(y, raw),
+        f"{method} (shipped)": method_scores(y, cal),
+        "isotonic": method_scores(y, iso),
+    }
+    # keep the validation rows from notebook 04 and add the test rows
+    table = pd.read_csv("reports/calibration_methods.csv")
+    table = table[table["split"] == "validation"]
+    split = "validation as test (dry run)" if dry_run else "test"
+    new = [
+        {"split": split, "method": name.split(" ")[0], "fit": "fitted on validation" if name != "uncalibrated" else "none", **scores}
+        for name, scores in result["calibration_methods"].items()
+    ]
+    pd.concat([table, pd.DataFrame(new)]).round(5).to_csv(f"{OUT}/calibration_methods.csv", index=False)
 
     values, names, importance, chosen = shap_outputs(bundle, X_test, y_test, cal)
     result["shap_top_features"] = {k: float(v) for k, v in importance.head(10).items()}
