@@ -111,6 +111,21 @@ AI tools were used in some places. I read and ran every step myself, and this lo
 
 **What I would do differently.** Choose the calibration method by cross-validation on train plus validation, so the ranking cost shows up before the test split is scored.
 
+## Task 3.0: Sigmoid instead of isotonic, and a rolling check that mostly says no (23 Dec)
+
+**What I built.** Three fixes on the Week 2 model. A test helper that keeps the inherited environment. Sigmoid (Platt) calibration in place of isotonic, with `src/final_eval.py` scoring both on the test split in one pass. `src/rolling_check.py`, a past-only rolling view of each account, tested on the anomalies that have no `error_code`.
+
+**What I learned.**
+- Calibration should not cost ranking. Isotonic gave the same Brier score as sigmoid (0.0328 against 0.0329 on test) but cut PR-AUC from 0.262 to 0.229, because it flattens scores into ties. Sigmoid keeps the order of the scores, so its PR-AUC is the raw 0.262.
+- The price of sigmoid is a worse calibration error on test (0.008 against 0.001). Isotonic also scores a higher ROC-AUC on test (0.808 against 0.784), so "sigmoid is better" is only true for PR-AUC, the metric this project is judged on.
+- A guard on the tuned winner is cheap and worth having: I re-ran the notebook and checked that the model and hyperparameters were identical before committing, because Week 2 was already submitted against them.
+- To make causality true in code and not in a comment, shift the data by one row before any rolling window and then test it: change one row's values and check that its own features and every earlier row stay the same.
+- The rolling signals catch very little. The best one (payload against the last 10 calls) flags 13 of 78 no-error anomalies at a 5.3% false-positive rate. Retry mean and latency are only slightly above chance, and calls in the last 60 minutes is at chance.
+
+**What was hard.** Reporting the rolling check as a mostly negative result. Combining all four signals reaches 24 of 78, but at a 14.6% false-positive rate, which is too noisy to act on.
+
+**What I would do differently.** Write the one-line "what would make me stop" check, such as the hyperparameter comparison, before starting the re-run and not after.
+
 ## Questions for my mentor
 
 1. **`error_code` leakage:** is the error code known at the moment we must decide if a row is an anomaly? 47% of anomalies have one, and 22.3% of rows with a code are anomalies versus 2.3% without.
