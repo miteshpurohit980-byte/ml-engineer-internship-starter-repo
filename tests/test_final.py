@@ -1,6 +1,7 @@
 """Tests for the saved model and the final-evaluation helpers."""
 
 import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -26,9 +27,28 @@ print("ok")
 """
 
 
+def fresh_session_env():
+    # the current environment, with the repo root first on PYTHONPATH
+    old = os.environ.get("PYTHONPATH")
+    return {**os.environ, "PYTHONPATH": "." + (os.pathsep + old if old else "")}
+
+
+def test_fresh_session_env_keeps_the_inherited_environment(monkeypatch):
+    monkeypatch.setenv("FRESH_SESSION_MARKER", "kept")
+    monkeypatch.setenv("PYTHONPATH", "/somewhere")
+    env = fresh_session_env()
+    assert env["FRESH_SESSION_MARKER"] == "kept"
+    assert env["PYTHONPATH"] == "." + os.pathsep + "/somewhere"
+
+
+def test_fresh_session_env_sets_pythonpath_when_none_is_inherited(monkeypatch):
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    assert fresh_session_env()["PYTHONPATH"] == "."
+
+
 def test_best_model_reloads_and_predicts_in_a_fresh_python_session():
     run = subprocess.run(
-        [sys.executable, "-c", CODE], capture_output=True, text=True, env={"PYTHONPATH": "."}
+        [sys.executable, "-c", CODE], capture_output=True, text=True, env=fresh_session_env()
     )
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "ok"
