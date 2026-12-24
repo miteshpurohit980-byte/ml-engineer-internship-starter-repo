@@ -44,3 +44,7 @@ Thumbs.db
 
 # Large generated data (keep raw benchmark, ignore generated exports if desired)
 # data/clean/*.parquet
+
+# MLflow local store (the six runs are reproducible from reports/week3_mlp_runs.csv)
+mlruns.db
+mlruns/
