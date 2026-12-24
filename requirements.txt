@@ -16,3 +16,5 @@ shap>=0.44.0
 nbformat>=5.9.0
 nbconvert>=7.0.0
 ipykernel>=6.0.0
+torch>=2.0.0  # CPU wheels are fine: pip install torch --index-url https://download.pytorch.org/whl/cpu
+mlflow>=2.0.0  # local file store only, used by src/mlp_runs.py
