@@ -126,6 +126,21 @@ AI tools were used in some places. I read and ran every step myself, and this lo
 
 **What I would do differently.** Write the one-line "what would make me stop" check, such as the hyperparameter comparison, before starting the re-run and not after.
 
+## Task 3.1: A neural network from scratch, and why it loses to boosted trees here (24 Dec)
+
+**What I built.** `src/nn_from_scratch.py`, a two-layer MLP in NumPy with ReLU, softmax, cross-entropy and backpropagation written by hand. Notebook 05 trains the same network in PyTorch, then trains an MLP on the repo's tabular features in six tracked runs and compares it with the tuned LightGBM on the validation split.
+
+**What I learned.**
+- The gradient check is the proof that backprop is right: all four tensors match two-sided finite differences, worst relative error 7.3e-11 against a limit of 1e-5. The test asserts it, so it cannot drift silently.
+- With the same data, the same starting weights and AdamW in both, the NumPy and PyTorch loss curves differ by 1.7e-16. The only thing that has to be copied across is the starting weights, because the two libraries draw random numbers differently.
+- The MLP does not beat LightGBM on PR-AUC: 0.229 for the best run against 0.240. ROC-AUC is level at about 0.79. With 147 validation positives the gap is inside the noise, so I report it as "no better" and not as "worse".
+- Overfitting starts early: the validation loss is lowest at epoch 4 to 10 and then rises. Early stopping was the cheapest fix and gave the best run. Dropout 0.5 helped on its own but did not add anything on top of early stopping.
+- The learning rate was the setting that mattered most: 0.01 instead of 0.001 cost 0.05 PR-AUC. That sensitivity is part of why an MLP needs more tuning than a shallow tree.
+
+**What was hard.** MLflow 3 refuses its plain file store, so I logged to a local SQLite file and kept the CSV with every run's config as the committed record.
+
+**What I would do differently.** Hold out part of the training rows for early stopping, so the validation split stays clean for the comparison with LightGBM.
+
 ## Questions for my mentor
 
 1. **`error_code` leakage:** is the error code known at the moment we must decide if a row is an anomaly? 47% of anomalies have one, and 22.3% of rows with a code are anomalies versus 2.3% without.
